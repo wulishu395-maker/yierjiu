@@ -1,0 +1,7 @@
+archive/
+.t/
+_check.js
+_music*.txt
+_patch*.py
+*.tmp
+Thumbs.db
