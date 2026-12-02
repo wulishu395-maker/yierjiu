@@ -3761,18 +3761,26 @@ function endingSequence(){
               <p class="on small" style="margin-top:1.6em">——清华大学救国会《告全国民众书》</p>
               <p class="on small">一九三五年十二月九日</p>
             `,()=>{
-              state='end';
-              titleEl.innerHTML='<div class="t1" style="font-size:clamp(20px,3.6vh,34px);letter-spacing:.3em">完</div>'+
-                '<div class="t2" style="margin-top:2em">书 桌 · 一 九 三 五 · 冬</div>'+
-                '<div class="t3">点 击 屏 幕 · 重 新 开 始</div>';
-              titleEl.classList.remove('off');
-              titleEl.style.opacity=1;
+              // 引文收尾之后不直接"完"，先让他醒过来——尾声漫画，四页
+              quipClear();
+              Comic.startEnd();
             },5000);
           },3200);
         },3200);
       },3400);
     },3200);
   },4200);
+}
+
+/* 尾声漫画放完才落"完"。单独抽出来，是因为漫画模块 finish() 要回调它 */
+function gameEndCard(){
+  state='end';
+  paused=false;
+  titleEl.innerHTML='<div class="t1" style="font-size:clamp(20px,3.6vh,34px);letter-spacing:.3em">完</div>'+
+    '<div class="t2" style="margin-top:2em">书 桌 · 一 九 三 五 · 冬</div>'+
+    '<div class="t3">点 击 屏 幕 · 重 新 开 始</div>';
+  titleEl.classList.remove('off');
+  titleEl.style.opacity=1;
 }
 
 /* ============ 场景切换 ============ */
@@ -4408,6 +4416,7 @@ const Comic=(function(){
 ];
   const INK='#2b2114', CREAM='#efe6d0';
   let pics=[], got=0, active=false, page=-1, tPage=0, turning=null, ended=false, grainPat=null, snapCv=null;
+  let runId=0;   // 每次开播 +1；旧一轮的异步收尾靠它认出自己已经过期
 
   for(let i=0;i<IMG.length;i++){
     const o=new Image();
@@ -4557,7 +4566,8 @@ const Comic=(function(){
       g.save(); g.globalAlpha=a*.95;
       g.fillStyle=dark?'rgba(220,212,196,.8)':'rgba(70,54,30,.8)';
       g.font='19px "Songti SC","SimSun",serif'; g.textAlign='right'; g.textBaseline='middle';
-      g.fillText('一 二 三 四 五'.split(' ')[n-1]+' / 五', CW-42, CH-26);
+      const CN='一 二 三 四 五 六'.split(' ');
+      g.fillText(CN[n-1]+' / '+CN[CUR.length-1], CW-42, CH-26);
       g.restore();
     }
   }
@@ -4742,12 +4752,232 @@ const Comic=(function(){
     SK.classList.add('dark');
   }
 
+  /* ================= 尾声漫画：他从一九三五年回来 ================= */
+
+  /* 第一页：醒。沿用开场第 4 页那张宿舍，构图近乎一样，
+     只把冷调压上、加一道过曝的横光——让观众认出"这是同一个镜头"。 */
+  function e1(g,t){
+    let a=rv(t,0,720);
+    g.save(); g.globalAlpha=a;
+    g.scale(1.035-0.035*a,1.035-0.035*a);
+    g.translate(CW*0.017*(1-a),CH*0.017*(1-a));
+    panel(g,pics[3],{x:0,y:0,w:1,h:1}, 640,360, 1280,720, 0,'none');
+    g.restore();
+
+    g.fillStyle='rgba(18,36,62,.22)'; g.fillRect(0,0,CW,CH);
+    let v=g.createLinearGradient(0,CH*0.40,0,CH);
+    v.addColorStop(0,'rgba(5,7,11,0)'); v.addColorStop(1,'rgba(5,7,11,.92)');
+    g.fillStyle=v; g.fillRect(0,CH*0.40,CW,CH*0.60);
+
+    // 被拽回来的那一下：一道横向过曝，很快
+    const fl=rv(t,140,240)*(1-rv(t,560,460));
+    if(fl>0.01){
+      g.save(); g.globalCompositeOperation='lighter';
+      const lg=g.createLinearGradient(0,0,CW,0);
+      lg.addColorStop(0,'rgba(206,222,244,0)');
+      lg.addColorStop(.52,'rgba(206,222,244,'+(.34*fl).toFixed(3)+')');
+      lg.addColorStop(1,'rgba(206,222,244,0)');
+      g.fillStyle=lg; g.fillRect(0,CH*0.26,CW,CH*0.28);
+      g.restore();
+    }
+
+    a=rv(t,720,520);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*12);
+    narr(g,'台灯还亮着。他趴在桌上，睡了很久。',56,462,470,{bg:'#efe7d5'});
+    g.restore();
+
+    a=rv(t,1200,540);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*12);
+    narr(g,'雪还在下。桌上是没写完的论文，和一杯凉透的茶。',56,560,566,{bg:'#efe7d5',fs:22});
+    g.restore();
+
+    footer(g,t,1,true);
+  }
+
+  /* 第二页：课本第 137 页。整页手绘，不放照片——
+     这一页要让人看清那行铅笔字，是他自己的笔迹。 */
+  function e2(g,t){
+    paperBg(g);
+    const bx=356, by=86, bw=892, bh=538, rot=-0.55;
+
+    let a=rv(t,0,640);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*10);
+
+    g.save();
+    g.translate(bx+bw/2, by+bh/2); g.rotate(rot*Math.PI/180); g.translate(-bw/2,-bh/2);
+
+    // 书页
+    g.shadowColor='rgba(40,26,10,.42)'; g.shadowBlur=26; g.shadowOffsetY=12;
+    g.fillStyle='#f8f1de'; g.fillRect(0,0,bw,bh);
+    g.shadowColor='transparent'; g.shadowBlur=0; g.shadowOffsetY=0;
+
+    // 中缝
+    let gg=g.createLinearGradient(bw/2-46,0,bw/2+46,0);
+    gg.addColorStop(0,'rgba(126,100,60,0)');
+    gg.addColorStop(.47,'rgba(96,74,42,.24)');
+    gg.addColorStop(.53,'rgba(96,74,42,.30)');
+    gg.addColorStop(1,'rgba(126,100,60,0)');
+    g.fillStyle=gg; g.fillRect(bw/2-46,0,92,bh);
+
+    // 纸纹
+    for(let i=0;i<300;i++){
+      g.fillStyle='rgba(150,124,82,'+(0.02+rnd(i*2.3)*0.05).toFixed(3)+')';
+      g.fillRect(rnd(i*1.7)*bw, rnd(i*3.9)*bh, 1, 1);
+    }
+
+    g.textAlign='left'; g.textBaseline='alphabetic';
+
+    /* ---- 左页 ---- */
+    const L=52;
+    g.fillStyle='#8a7a5c'; g.font='17px "Songti SC","SimSun",serif';
+    g.fillText('第 七 节', L, 62);
+    g.fillStyle='#241e16'; g.font='bold 35px "Songti SC","SimSun",serif';
+    g.fillText('一 二 · 九 运 动', L, 110);
+
+    // 正文块（用长短不一的字符块表示印刷字）
+    g.fillStyle='rgba(58,50,38,.60)';
+    for(let i=0;i<4;i++) g.fillRect(L, 136+i*25, (bw/2-100)*(0.90+0.10*rnd(i*3.1)), 3);
+
+    // 教科书里那句印着的话
+    g.fillStyle='#2b241a'; g.font='21px "Songti SC","SimSun",serif';
+    g.fillText('一二·九运动促进了', L, 268);
+    g.fillText('中华民族的觉醒。', L, 298);
+
+    for(let i=0;i<3;i++) g.fillRect(L, 326+i*25, (bw/2-110)*(0.88+0.12*rnd(i*5.7)), 3);
+
+    // 插图：开场那张幻灯片里的老照片，现在印在书上
+    const ix=L, iy=392, iw=bw/2-104, ih=104;
+    panel(g,pics[1],{x:0.045,y:0.12,w:0.58,h:0.52}, ix+iw/2, iy+ih/2, iw, ih, 0,'none');
+    g.strokeStyle='rgba(70,54,30,.42)'; g.lineWidth=1;
+    g.strokeRect(ix+.5,iy+.5,iw-1,ih-1);
+    g.fillStyle='#7a6a4c'; g.font='15px "Songti SC","SimSun",serif';
+    g.fillText('十二月九日，北平学生游行请愿', ix, iy+ih+22);
+
+    /* ---- 右页 ---- */
+    const R=bw/2+52, RW=bw/2-200;
+    g.fillStyle='rgba(58,50,38,.60)';
+    for(let i=0;i<5;i++) g.fillRect(R, 62+i*25, RW*(0.89+0.11*rnd(i*7.3)), 3);
+
+    // 荧光笔划过的那个句子
+    g.save();
+    g.fillStyle='rgba(232,206,96,.46)';
+    g.fillRect(R-5, 185, RW+10, 31);
+    g.fillStyle='#2b241a'; g.font='21px "Songti SC","SimSun",serif';
+    g.fillText('停止内战，一致对外。', R, 208);
+    g.restore();
+
+    g.fillStyle='rgba(58,50,38,.60)';
+    for(let i=0;i<9;i++) g.fillRect(R, 236+i*25, RW*(0.88+0.12*rnd(i*9.1)), 3);
+    for(let i=0;i<2;i++) g.fillRect(R, 470+i*25, RW*(0.86+0.14*rnd(i*11.3)), 3);
+
+    // 页码（书页右下角）
+    g.fillStyle='#7c6c50'; g.font='17px "Songti SC","SimSun",serif';
+    g.textAlign='right'; g.fillText('137', bw-40, bh-22);
+    g.textAlign='left';
+
+    // 页边铅笔字（同一句，同一笔迹）
+    g.save();
+    g.translate(bw-146, 292); g.rotate(3.2*Math.PI/180);
+    g.fillStyle='#33456a'; g.font='19px "KaiTi","STKaiti","Songti SC",serif';
+    g.fillText('等考完试，', 0, 0);
+    g.fillText('我们就去西山。', 0, 27);
+    g.strokeStyle='rgba(51,69,106,.50)'; g.lineWidth=1.5;
+    g.beginPath(); g.moveTo(-2,37); g.lineTo(130,34); g.stroke();
+    g.restore();
+
+    g.restore();   // 书本旋转结束
+    g.restore();   // 入场
+
+    a=rv(t,520,500);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*10);
+    narr(g,'醒来时，课本摊在\n第 137 页。',34,150,286,{fs:21});
+    g.restore();
+
+    a=rv(t,980,500);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*10);
+    narr(g,'页边有一行铅笔字。',34,286,286,{fs:21});
+    g.restore();
+
+    a=rv(t,1420,520);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*10);
+    narr(g,'是他的笔迹。',34,378,286,{fs:23,bg:'#f2e6c6'});
+    g.restore();
+
+    footer(g,t,2,false);
+  }
+
+  /* 第三页：第二天早上，同一间教室 */
+  function e3(g,t){
+    paperBg(g);
+
+    let a=rv(t,0,620);
+    g.save(); g.globalAlpha=a; g.translate((1-a)*14,0);
+    panel(g,pics[2],{x:0.30,y:0.0,w:0.70,h:1.0}, 812,332, 848,600, 0,'ink');
+    g.restore();
+
+    a=rv(t,460,500);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*10);
+    narr(g,'第二天早上，他坐在原来的位置上。',42,84,276,{fs:21});
+    g.restore();
+
+    a=rv(t,900,500);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*10);
+    narr(g,'黑板擦干净了。太阳落在第三排。',42,192,276,{fs:21});
+    g.restore();
+
+    a=rv(t,1340,540);
+    g.save(); g.globalAlpha=a; g.translate(0,(1-a)*10);
+    say(g,'他们都只有十九岁。跟我一样大。',42,452,286,{at:.86,tx:96,ty:54});
+    g.restore();
+
+    footer(g,t,3,false);
+  }
+
+  /* 第四页：尾卡。和开场那张黑卡对称，四行字，然后收进"完" */
+  const CARD2=[
+    '他查了那天的天气：零下十六度，有雪。',
+    '课本上，这一节占两页，一共三段。',
+    '他翻过去，又翻回来。',
+    '书桌还在原来的地方。'
+  ];
+  function e4(g,t){
+    g.fillStyle='#05070a'; g.fillRect(0,0,CW,CH);
+    panel(g,pics[2],{x:0.32,y:0.0,w:0.68,h:1.0}, 640,360, 1320,742, 0,'none');
+    g.fillStyle='rgba(5,7,10,.875)'; g.fillRect(0,0,CW,CH);
+    let gg=g.createRadialGradient(CW*.5,CH*.46,CH*.18,CW*.5,CH*.5,CH*.92);
+    gg.addColorStop(0,'rgba(0,0,0,0)'); gg.addColorStop(1,'rgba(0,0,0,.55)');
+    g.fillStyle=gg; g.fillRect(0,0,CW,CH);
+
+    g.textAlign='center'; g.textBaseline='middle';
+    for(let i=0;i<CARD2.length;i++){
+      const a=rv(t,420+i*620,560);
+      if(a<=0) continue;
+      const last=(i===CARD2.length-1);
+      g.save(); g.globalAlpha=a*(last?.98:.86);
+      g.fillStyle=last?'#e9dcb4':'#cfcabe';
+      g.font=(last?29:24)+'px "Songti SC","SimSun",serif';
+      g.fillText(CARD2[i], CW/2, 236+i*74 + (1-a)*10);
+      g.restore();
+    }
+
+    const a2=rv(t,420+CARD2.length*620+240,600);
+    if(a2>0){
+      g.save(); g.globalAlpha=a2*(0.55+0.45*Math.sin(t/520));
+      g.fillStyle='#9aa4b0'; g.font='18px "Songti SC","SimSun",serif';
+      g.textAlign='center'; g.fillText('点 一 下 · 结 束', CW/2, CH-72);
+      g.restore();
+    }
+    SK.classList.add('dark');
+  }
+
   const PAGES=[p1,p2,p3,p4,p5,p6];
+  const EPAGES=[e1,e2,e3,e4];
+  let CUR=PAGES, endMode=false;
 
   /* ---------- 播放控制 ---------- */
   function drawPage(idx,t){
     cg.setTransform(1,0,0,1,0,0);
-    PAGES[idx](cg,t);
+    CUR[idx](cg,t);
   }
 
   function frame(){
@@ -4756,8 +4986,8 @@ const Comic=(function(){
     if(turning){
       const p=Math.max(0,Math.min(1,(now-turning.t0)/270));
       cg.setTransform(1,0,0,1,0,0);
-      cg.save(); cg.globalAlpha=1-p*0.92; cg.translate(-70*p,0); PAGES[turning.from](cg,99999); cg.restore();
-      cg.save(); cg.globalAlpha=p; cg.translate(70*(1-p),0); PAGES[turning.to](cg,now-tPage); cg.restore();
+      cg.save(); cg.globalAlpha=1-p*0.92; cg.translate(-70*p,0); CUR[turning.from](cg,99999); cg.restore();
+      cg.save(); cg.globalAlpha=p; cg.translate(70*(1-p),0); CUR[turning.to](cg,now-tPage); cg.restore();
       if(p>=1){ page=turning.to; turning=null; }
     }else{
       drawPage(page, now-tPage);
@@ -4767,7 +4997,7 @@ const Comic=(function(){
 
   function advance(){
     if(!active || turning || ended) return;
-    if(page>=PAGES.length-1){ finish(); return; }
+    if(page>=CUR.length-1){ finish(); return; }
     const to=page+1;
     turning={from:page,to:to,t0:performance.now()};
     tPage=performance.now();
@@ -4779,6 +5009,8 @@ const Comic=(function(){
   function finish(){
     if(ended || !active) return;
     ended=true;
+    if(endMode){ fadeToEnd(); return; }   // 尾声不回游戏，压黑之后收"完"
+    const myRun=runId;
     // 定格这一格，做像素化穿越
     const w=CW, h=CH;
     drawPage(page, 99999);
@@ -4788,6 +5020,7 @@ const Comic=(function(){
     const sctx=small.getContext('2d');
     const t0=performance.now();
     function step(){
+      if(runId!==myRun) return;   // 已经被新的一轮接管，别再动画面
       const p=Math.max(0,Math.min(1,(performance.now()-t0)/1500));
       const bw=Math.max(14, Math.round(300*Math.pow(1-p,2.2))+14);
       const bh=Math.max(8, Math.round(bw*CH/CW));
@@ -4809,7 +5042,7 @@ const Comic=(function(){
     }
     requestAnimationFrame(step);
     setTimeout(function(){
-      if(!active) return;
+      if(!active || runId!==myRun) return;
       active=false; comicActive=false;
       cvs.style.display='none';
       SK.style.display='none';
@@ -4817,14 +5050,48 @@ const Comic=(function(){
     },2200);
   }
 
-  function begin(){
-    if(active||ended) return;   // 已经播完/跳过就别再被 4 秒兜底叫起来
+  /* 尾声的收场：定格最后一格，压黑，然后把"完"放出来 */
+  function fadeToEnd(){
+    const myRun=runId;
+    const w=CW, h=CH;
+    drawPage(page, 99999);
+    if(!snapCv){ snapCv=document.createElement('canvas'); snapCv.width=w; snapCv.height=h; }
+    snapCv.getContext('2d').drawImage(cvs,0,0,w,h);
+    const t0=performance.now();
+    let closed=false;
+    function close(){
+      if(closed || runId!==myRun) return; closed=true;
+      active=false; comicActive=false;
+      cvs.style.display='none';
+      SK.style.display='none';
+      SK.classList.remove('dark');
+      if(typeof gameEndCard==='function') gameEndCard();
+    }
+    function step(){
+      if(runId!==myRun) return;
+      const p=Math.max(0,Math.min(1,(performance.now()-t0)/760));
+      cg.setTransform(1,0,0,1,0,0);
+      cg.drawImage(snapCv,0,0,w,h);
+      cg.fillStyle='rgba(4,5,8,'+(p*0.985).toFixed(3)+')';
+      cg.fillRect(0,0,w,h);
+      if(p<1) requestAnimationFrame(step); else close();
+    }
+    requestAnimationFrame(step);
+    setTimeout(close,1500);   // 无头环境里 rAF 不跑时的兜底
+  }
+
+  function begin(mode,force){
+    if(active && !force) return;
+    runId++;
+    if(mode!=='end' && ended) return;   // 开场漫画已经播完/跳过，就别再被 4 秒兜底叫起来
     active=true; comicActive=true; ended=false;
+    endMode=(mode==='end');
+    CUR=endMode?EPAGES:PAGES;
     page=0; tPage=performance.now(); turning=null;
     cvs.style.display='block';
     SK.style.display='block';
     cg.setTransform(1,0,0,1,0,0);
-    cg.fillStyle=CREAM; cg.fillRect(0,0,CW,CH);
+    cg.fillStyle=endMode?'#05070a':CREAM; cg.fillRect(0,0,CW,CH);   // 尾声从黑里出来，别先闪一下米色纸
     requestAnimationFrame(frame);
   }
 
@@ -4852,6 +5119,7 @@ const Comic=(function(){
     get active(){ return active; },
     get page(){ return page; },
     start(){ begin(); },
+    startEnd(){ begin('end',true); },   // force：就算开场那一轮还没收干净，也直接接管
     startAt(i){ begin(); page=i; tPage=performance.now()-9999; turning=null; },
     skip(){ finish(); }
   };
