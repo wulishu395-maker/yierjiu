@@ -5,3 +5,6 @@ _music*.txt
 _patch*.py
 *.tmp
 Thumbs.db
+
+# 录屏：仓库只保留压缩包，独立 MP4 留在本地供直接播放
+contest/demo/*.mp4
